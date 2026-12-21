@@ -1,5 +1,4 @@
 import re
-from argparse import ArgumentError
 
 import time_util
 
@@ -19,7 +18,7 @@ class Segment:
     def __init__(self, spec: str):
         match = PATTERN.match(spec)
         if not match:
-            raise ArgumentError(f"Invalid cut specification: {spec}")
+            raise ValueError(f"Invalid cut specification: {spec}")
 
         self.filename = match.group(1)
         self.start = from_time_arg(match.group(2))
