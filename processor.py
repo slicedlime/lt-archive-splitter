@@ -44,16 +44,16 @@ def _streams_for_segment(segment: Segment) -> tuple[ffmpeg.nodes.Node, ffmpeg.no
     video = video_streams[0]
 
     # Stupid format is stupid
-    frame_rate_parts = video['avg_frame_rate'].split("/")
+    frame_rate_parts = video['r_frame_rate'].split("/")
     frame_rate = float(frame_rate_parts[0]) / float(frame_rate_parts[1])
 
     clip = ffmpeg.input(segment.filename)
     if segment.trim_start() or segment.trim_end():
         args = {}
         if segment.trim_start():
-            args['start'] = segment.start_time(frame_rate)
+            args['start'] = segment.start_time(60)
         if segment.trim_end():
-            args['end'] = segment.end_time(frame_rate)
+            args['end'] = segment.end_time(60)
 
         return clip.video.filter('trim', **args).filter('setpts', 'PTS-STARTPTS'), \
             clip.audio.filter('atrim', **args).filter('asetpts', 'PTS-STARTPTS'), frame_rate
