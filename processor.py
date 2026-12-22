@@ -4,6 +4,8 @@ import ffmpeg
 
 from segment import Segment
 
+INPUT_TIME_CODE_FRAME_RATE = 60
+
 DEBUG = False
 
 
@@ -51,9 +53,9 @@ def _streams_for_segment(segment: Segment) -> tuple[ffmpeg.nodes.Node, ffmpeg.no
     if segment.trim_start() or segment.trim_end():
         args = {}
         if segment.trim_start():
-            args['start'] = segment.start_time(60)
+            args['start'] = segment.start_time(INPUT_TIME_CODE_FRAME_RATE)
         if segment.trim_end():
-            args['end'] = segment.end_time(60)
+            args['end'] = segment.end_time(INPUT_TIME_CODE_FRAME_RATE)
 
         return clip.video.filter('trim', **args).filter('setpts', 'PTS-STARTPTS'), \
             clip.audio.filter('atrim', **args).filter('asetpts', 'PTS-STARTPTS'), frame_rate
