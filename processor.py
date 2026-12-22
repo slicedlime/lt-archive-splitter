@@ -8,6 +8,8 @@ INPUT_TIME_CODE_FRAME_RATE = 60
 
 DEBUG = False
 
+input_cache = {}
+
 
 def split_arguments(arguments: str) -> list[Segment]:
     """Split an argument into a list of segments"""
@@ -49,7 +51,11 @@ def _streams_for_segment(segment: Segment) -> tuple[ffmpeg.nodes.Node, ffmpeg.no
     frame_rate_parts = video['r_frame_rate'].split("/")
     frame_rate = float(frame_rate_parts[0]) / float(frame_rate_parts[1])
 
-    clip = ffmpeg.input(segment.filename)
+    clip = input_cache.get(segment.filename)
+    if not clip:
+        clip = ffmpeg.input(segment.filename)
+        input_cache[segment.filename] = clip
+
     if segment.trim_start() or segment.trim_end():
         args = {}
         if segment.trim_start():
