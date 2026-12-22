@@ -8,7 +8,18 @@ INPUT_TIME_CODE_FRAME_RATE = 60
 
 DEBUG = False
 
-input_cache = {}
+
+class InputFile:
+    def __init__(self, segment: Segment):
+        self.initial_offset = segment.start_time(INPUT_TIME_CODE_FRAME_RATE)
+        init_args = {}
+        # This assumes later re-uses of the same input file are later in the file
+        if self.initial_offset > 0:
+            init_args['ss'] = self.initial_offset
+        self.stream = ffmpeg.input(segment.filename, **init_args)
+
+
+input_cache: dict[str, InputFile] = {}
 
 
 def split_arguments(arguments: str) -> list[Segment]:
@@ -51,17 +62,18 @@ def _streams_for_segment(segment: Segment) -> tuple[ffmpeg.nodes.Node, ffmpeg.no
     frame_rate_parts = video['r_frame_rate'].split("/")
     frame_rate = float(frame_rate_parts[0]) / float(frame_rate_parts[1])
 
-    clip = input_cache.get(segment.filename)
-    if not clip:
-        clip = ffmpeg.input(segment.filename)
-        input_cache[segment.filename] = clip
+    input_stream = input_cache.get(segment.filename)
+    if not input_stream:
+        input_stream = InputFile(segment)
+        input_cache[segment.filename] = input_stream
 
+    clip = input_stream.stream
     if segment.trim_start() or segment.trim_end():
         args = {}
         if segment.trim_start():
-            args['start'] = segment.start_time(INPUT_TIME_CODE_FRAME_RATE)
+            args['start'] = segment.start_time(INPUT_TIME_CODE_FRAME_RATE) - input_stream.initial_offset
         if segment.trim_end():
-            args['end'] = segment.end_time(INPUT_TIME_CODE_FRAME_RATE)
+            args['end'] = segment.end_time(INPUT_TIME_CODE_FRAME_RATE) - input_stream.initial_offset
 
         return clip.video.filter('trim', **args).filter('setpts', 'PTS-STARTPTS'), \
             clip.audio.filter('atrim', **args).filter('asetpts', 'PTS-STARTPTS'), frame_rate

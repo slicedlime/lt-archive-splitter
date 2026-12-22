@@ -24,7 +24,7 @@ class Segment:
         return self.end != "*"
 
     def start_time(self, frame_rate: float) -> float:
-        return self._time(self.start, frame_rate)
+        return max(self._time(self.start, frame_rate), 0)
 
     def end_time(self, frame_rate: float) -> float:
         return self._time(self.end, frame_rate)
