@@ -1,3 +1,5 @@
 .idea/
 venv/
 **__pycache**
+yt-client.json
+oauth*.json
