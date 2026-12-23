@@ -121,6 +121,7 @@ where each line is considered a part of the video description unless it starts w
 - `title:` - followed by the video title
 - `date:` - followed by the date the stream happened
 - `tags:` - followed by a comma-separated list of labels to apply to the video
+- `include:` - followed by a file name to include, parsed by exactly the same rules
 
 An example:
 ```
