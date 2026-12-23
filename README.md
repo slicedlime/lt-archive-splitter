@@ -7,8 +7,6 @@ It can be used to cut segments out of longer video streams, but also to concaten
 over stream breaks or technical issues or insert other clips that explain what was going on, like "stream went down
 here".
 
-The frame size is assumed to be identical for all inputs, but the frame rate can differ between input clips.
-
 The repository contains two tools: a [video processor](#video-processor) and a [video uploader](#video-uploader).
 
 ## Prerequisites
@@ -56,7 +54,6 @@ at the beginning and running until 31 minutes, 29 seconds and 17/60 of a second.
 This makes some assumptions and choices that are fine for LoveTropics, but may or may not be fine if you want to use
 it for something else. Some quick notes:
 
-- Frame size needs to be identical. If it isn't, you'll need to throw some resizing filter in there.
 - The choice of using 60fps time codes for input rather than time fractions is somewhat arbitrary - I find it more
   useful to write `:02` than `.03333333333`. Since there tends to be a factor of 3 in video frame rates, fractions
   often become imprecise.

@@ -16,6 +16,9 @@ class InputFile:
         self.segment_count = 0
         self.streams: list[tuple[ffmpeg.nodes.Stream, ffmpeg.nodes.Stream]] = []
         self.allocated_streams = 0
+        self.frame_rate = 0
+        self.width = 0
+        self.height = 0
 
     def add(self, segment: Segment) -> None:
         if segment.filename != self.filename:
@@ -38,7 +41,7 @@ class InputFile:
         self.allocated_streams += 1
         return stream
 
-    def _setup(self) -> None:
+    def setup(self) -> None:
         init_args = {}
         if self.initial_offset > 0:
             init_args['ss'] = self.initial_offset
@@ -52,6 +55,21 @@ class InputFile:
             for i in range(self.segment_count):
                 self.streams.append((vsplit[i], asplit[i]))
 
+        metadata = ffmpeg.probe(self.filename)
+        if not metadata:
+            raise ValueError(f"Unable to get metadata for input {self.filename}")
+
+        video_streams = [x for x in metadata['streams'] if x['codec_type'] == 'video']
+        if not video_streams:
+            raise ValueError(f"Unable to determine duration for input {self.filename}")
+
+        video = video_streams[0]
+
+        # Stupid format is stupid
+        frame_rate_parts = video['r_frame_rate'].split("/")
+        self.frame_rate = float(frame_rate_parts[0]) / float(frame_rate_parts[1])
+        self.width = video['width']
+        self.height = video['height']
 
 input_cache: dict[str, InputFile] = {}
 
@@ -62,19 +80,26 @@ def split_arguments(arguments: str) -> list[Segment]:
 
 
 def process(segments: list[Segment], output_file: str) -> int:
-    stream_pairs = []
-    output_fps = 0
     for s in segments:
         _setup_inputs(s)
 
+    output_fps = 0
+    output_width = 0
+    output_height = 0
+    for file in input_cache.values():
+        file.setup()
+        output_fps = max(output_fps, file.frame_rate)
+        output_width = max(output_width, file.width)
+        output_height = max(output_height, file.height)
+
+    stream_pairs = []
     for s in segments:
-        v, a, fps = _streams_for_segment(s)
+        v, a = _streams_for_segment(s, output_width, output_height, output_fps)
         stream_pairs.append((v, a))
-        output_fps = max(output_fps, fps)
 
     streams = []
     for v, a in stream_pairs:
-        streams.append(v.filter('fps', fps=output_fps))
+        streams.append(v)
         streams.append(a)
 
     output = ffmpeg.concat(*streams, v=1, a=1).output(output_file).overwrite_output()
@@ -90,21 +115,7 @@ def _setup_inputs(segment: Segment) -> None:
     input_cache[segment.filename].add(segment)
 
 
-def _streams_for_segment(segment: Segment) -> tuple[ffmpeg.nodes.Stream, ffmpeg.nodes.Stream, float]:
-    metadata = ffmpeg.probe(segment.filename)
-    if not metadata:
-        raise ValueError(f"Unable to get metadata for input {segment.filename}")
-
-    video_streams = [x for x in metadata['streams'] if x['codec_type'] == 'video']
-    if not video_streams:
-        raise ValueError(f"Unable to determine duration for input {segment.filename}")
-
-    video = video_streams[0]
-
-    # Stupid format is stupid
-    frame_rate_parts = video['r_frame_rate'].split("/")
-    frame_rate = float(frame_rate_parts[0]) / float(frame_rate_parts[1])
-
+def _streams_for_segment(segment: Segment, width: int, height: int, fps: float | int) -> tuple[ffmpeg.nodes.Stream, ffmpeg.nodes.Stream]:
     input_file = input_cache[segment.filename]
     video, audio = input_file.get_streams()
     if segment.trim_start() or segment.trim_end():
@@ -114,9 +125,15 @@ def _streams_for_segment(segment: Segment) -> tuple[ffmpeg.nodes.Stream, ffmpeg.
         if segment.trim_end():
             args['end'] = segment.end_time(INPUT_TIME_CODE_FRAME_RATE) - input_file.initial_offset
 
-        return video.filter('trim', **args).filter('setpts', 'PTS-STARTPTS'), \
-            audio.filter('atrim', **args).filter('asetpts', 'PTS-STARTPTS'), frame_rate
-    return video, audio, frame_rate
+        video = video.filter('trim', **args).filter('setpts', 'PTS-STARTPTS')
+        audio = audio.filter('atrim', **args).filter('asetpts', 'PTS-STARTPTS')
+    if width != input_file.width or height != input_file.height:
+        video = video.filter('scale', w=width, h=height)
+
+    if fps != input_file.frame_rate:
+        video = video.filter('fps', fps=fps)
+
+    return video, audio
 
 
 if __name__ == "__main__":
