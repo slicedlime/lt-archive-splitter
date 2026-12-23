@@ -57,9 +57,6 @@ This makes some assumptions and choices that are fine for LoveTropics, but may o
 it for something else. Some quick notes:
 
 - Frame size needs to be identical. If it isn't, you'll need to throw some resizing filter in there.
-- The processor seeks to the first instance of a clip in an input file - which means clips have to be chronologically
-  ordered. That is to say, you cannot place a clip from a later part of an input file before an earlier part. If you
-  want to do that, remove the seeking - at the cost of a lot of processing time for large input files.
 - The choice of using 60fps time codes for input rather than time fractions is somewhat arbitrary - I find it more
   useful to write `:02` than `.03333333333`. Since there tends to be a factor of 3 in video frame rates, fractions
   often become imprecise.
