@@ -156,6 +156,7 @@ def _streams_for_segment(
 
     if last:
         video = video.filter('fade', type='out', duration='1', start_time=end_time - 1)
+        audio = audio.filter('afade', type='out', duration='1', start_time=end_time - 1)
 
     return video, audio
 
