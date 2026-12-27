@@ -73,6 +73,7 @@ class InputFile:
         self.height = video['height']
         self.duration = float(metadata['format']['duration']) - self.initial_offset
 
+
 input_cache: dict[str, InputFile] = {}
 
 
@@ -97,7 +98,13 @@ def process(segments: list[Segment], output_file: str) -> None:
     streams = []
     for i in range(len(segments)):
         s = segments[i]
-        v, a = _streams_for_segment(s, output_width, output_height, output_fps, i == len(segments) - 1)
+        v, a = _streams_for_segment(
+            s,
+            output_width,
+            output_height,
+            output_fps,
+            i == len(segments) - 1,
+        )
         streams.append(v)
         streams.append(a)
 
@@ -114,16 +121,28 @@ def _setup_inputs(segment: Segment) -> None:
     input_cache[segment.filename].add(segment)
 
 
-def _streams_for_segment(segment: Segment, width: int, height: int, fps: float | int, last: bool) -> tuple[ffmpeg.nodes.Stream, ffmpeg.nodes.Stream]:
+def _streams_for_segment(
+    segment: Segment,
+    width: int,
+    height: int,
+    fps: float | int,
+    last: bool,
+) -> tuple[ffmpeg.nodes.Stream, ffmpeg.nodes.Stream]:
     input_file = input_cache[segment.filename]
     video, audio = input_file.get_streams()
     end_time = input_file.duration
     if segment.trim_start() or segment.trim_end():
         args = {}
         if segment.trim_start():
-            args['start'] = segment.start_time(INPUT_TIME_CODE_FRAME_RATE) - input_file.initial_offset
+            args['start'] = (
+                segment.start_time(
+                    INPUT_TIME_CODE_FRAME_RATE,
+                ) - input_file.initial_offset
+            )
         if segment.trim_end():
-            end_time = segment.end_time(INPUT_TIME_CODE_FRAME_RATE) - input_file.initial_offset
+            end_time = (
+                segment.end_time(INPUT_TIME_CODE_FRAME_RATE) - input_file.initial_offset
+            )
             args['end'] = end_time
 
         video = video.filter('trim', **args).filter('setpts', 'PTS-STARTPTS')
@@ -143,6 +162,8 @@ def _streams_for_segment(segment: Segment, width: int, height: int, fps: float |
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        raise EnvironmentError("Need two arguments: a render specification and an output file name")
+        raise EnvironmentError(
+            "Need two arguments: a render specification and an output file name",
+        )
 
     process(split_arguments(sys.argv[1]), sys.argv[2])
